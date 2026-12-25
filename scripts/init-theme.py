@@ -94,3 +94,63 @@ def main():
         "Alpha Theme": name,
     }
     pattern = re.compile("|".join(re.escape(token) for token in tokens))
+
+    # Only tracked, first-party PHP templates and the root stylesheet are changed.
+    # Never rewrite third-party libraries, Git history, images or the documentation.
+    tracked = git(root, "ls-files", "-z").split("\x00")
+    changes = {}
+    for relative in sorted(filter(None, tracked)):
+        path = root / relative
+        if relative != "style.css":
+            if path.suffix != ".php":
+                continue
+            parts = Path(relative).parts
+            if len(parts) > 1 and parts[0] not in {"template-parts", "page-templates", "inc"}:
+                continue
+        if path.is_symlink():
+            raise ValueError(f"Unexpected symbolic link: {relative}")
+        path.resolve().relative_to(root)
+
+        # Read text without silently converting existing line endings.
+        old = path.read_bytes().decode("utf-8")
+        new = pattern.sub(lambda match: tokens[match.group(0)], old)
+
+        if relative == "style.css":
+            new = header(new, "Theme Name", name)
+            new = header(new, "Theme URI", args.uri)
+            new = header(new, "Description", f"Custom WordPress theme: {name}.")
+            new = header(new, "Version", "1.0.0")
+            new = header(new, "Text Domain", slug)
+
+        if new != old:
+            changes[path] = new
+
+    if stylesheet not in changes or functions not in changes:
+        raise ValueError("Expected metadata and namespace changes were not found.")
+
+    print(f"Theme:       {name}")
+    print(f"Slug:        {slug}")
+    print(f"Namespace:   {namespace}")
+    print(f"Text domain: {slug}")
+    print(f"Version:     1.0.0")
+    print("\nFiles to update:")
+    for path in changes:
+        print(f"  {path.relative_to(root)}")
+
+    if args.dry_run:
+        print("\nDry run: no files changed.")
+        return
+
+    for path, content in changes.items():
+        path.write_bytes(content.encode("utf-8"))
+
+    print("\nTheme initialized. Review git diff, test the theme, then commit and push.")
+    print("Replace screenshot.png with an image of the new theme when it is customized.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
