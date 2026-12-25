@@ -1,12 +1,14 @@
 <?php
 
+namespace SpyderOps\Alpha;
+
 /**
  * Enqueue theme assets.
  */
-function alpha_enqueue_assets()
+function enqueue_assets()
 {
     wp_enqueue_style(
-        'bootstrap-css',
+        'alpha-bs-style',
         get_theme_file_uri('assets/vendor/bootstrap/bootstrap.min.css'),
         [],
         '5.3.8'
@@ -15,12 +17,12 @@ function alpha_enqueue_assets()
     wp_enqueue_style(
         'alpha-style',
         get_stylesheet_uri(),
-        ['bootstrap-css'],
+        ['alpha-bs-style'], // Load Bootstrap CSS before our custom CSS.
         wp_get_theme()->get('Version')
     );
 
     wp_enqueue_script(
-        'bootstrap-js',
+        'alpha-bs-script',
         get_theme_file_uri('assets/vendor/bootstrap/bootstrap.bundle.min.js'),
         [],
         '5.3.8',
@@ -28,13 +30,16 @@ function alpha_enqueue_assets()
     );
 }
 
-add_action('wp_enqueue_scripts', 'alpha_enqueue_assets');
+add_action(
+    'wp_enqueue_scripts',
+    __NAMESPACE__ . '\\enqueue_assets'
+);
 
 
 /**
  * Configure theme features.
  */
-function alpha_theme_setup()
+function theme_setup()
 {
     register_nav_menus([
         'primary' => __('Primary Menu', 'alpha-theme'),
@@ -43,20 +48,21 @@ function alpha_theme_setup()
 
     add_theme_support('title-tag');
 
-    // Enable featured images.
     add_theme_support('post-thumbnails');
 
-    // Register a custom image size for blog cards.
     add_image_size('alpha-card', 640, 360, true);
 }
 
-add_action('after_setup_theme', 'alpha_theme_setup');
+add_action(
+    'after_setup_theme',
+    __NAMESPACE__ . '\\theme_setup'
+);
 
 
 /**
  * Add Bootstrap classes to primary navigation links.
  */
-function alpha_menu_link_attributes($atts, $item, $args)
+function menu_link_attributes($atts, $item, $args)
 {
     if ($args->theme_location === 'primary') {
         $atts['class'] = trim(
@@ -69,7 +75,7 @@ function alpha_menu_link_attributes($atts, $item, $args)
 
 add_filter(
     'nav_menu_link_attributes',
-    'alpha_menu_link_attributes',
+    __NAMESPACE__ . '\\menu_link_attributes',
     10,
     3
 );
